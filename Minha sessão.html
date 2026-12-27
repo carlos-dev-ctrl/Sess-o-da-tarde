@@ -1,0 +1,134 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Minha sessão</title>
+<meta name="claude:search" content="Rastreador de filmes e séries em português da Netflix, Prime Video, HBO Max, Paramount+ e Disney+. Marque o que já assistiu e anote temporada e episódio de cada série. Grade de cartazes coloridos com filtros e busca.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: cabeçalho, filtros em chips, grade de cartazes */
+:root{--bg:#f4f5fa;--card:#fff;--fg:#151726;--mut:#5b6078;--line:#d9dbe8;--acc:#4b3fd1;--on:#fff;--ok:#137a4b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e0f1a;--card:#181a29;--fg:#eef0fa;--mut:#9ba0bb;--line:#2c2f45;--acc:#9b91ff;--on:#12122a;--ok:#5ed39b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e0f1a;--card:#181a29;--fg:#eef0fa;--mut:#9ba0bb;--line:#2c2f45;--acc:#9b91ff;--on:#12122a;--ok:#5ed39b;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1100px;margin:0 auto;padding-block:20px 48px}
+h1{margin:0;font-size:28px;letter-spacing:-.02em}
+h2{font-size:17px;margin:24px 0 10px}
+.mut{color:var(--mut);font-size:13px;margin:2px 0}
+input,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:100%}
+button{cursor:pointer}
+button[aria-pressed=true],.primary{background:var(--acc);border-color:var(--acc);color:var(--on)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#q{width:100%;margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{border-radius:99px;padding:5px 12px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.poster{aspect-ratio:4/3;padding:10px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;overflow-wrap:anywhere}
+.poster small{font-size:11px;font-weight:600}
+.poster strong{font-size:18px;line-height:1.15}
+.body{padding:10px;display:flex;flex-direction:column;gap:8px;flex:1;justify-content:flex-end}
+.step{display:flex;flex-direction:column;gap:3px;font-size:13px}
+.step div{display:flex;gap:3px}
+.step input{flex:1;min-width:0;width:100%;text-align:center;padding:4px}
+.step button{padding:4px 9px}
+.done{color:var(--ok);font-weight:600}
+details{margin-top:28px}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+</style>
+<main>
+<h1>Minha sessão</h1>
+<p class="mut" id="resumo"></p>
+<p class="mut" id="salvo" role="status">Carregando seu progresso…</p>
+<input id="q" type="search" placeholder="Buscar filme ou série" aria-label="Buscar">
+<div class="chips" id="f-p"></div><div class="chips" id="f-t"></div><div class="chips" id="f-s"></div>
+<section id="cont" hidden><h2>Continuar assistindo</h2><div class="grid" id="g-cont"></div></section>
+<h2 id="tit">Catálogo</h2><div class="grid" id="g"></div>
+<p class="mut" id="vazio" hidden>Nada encontrado. Mude os filtros ou adicione o título abaixo.</p>
+<details><summary>Adicionar um filme ou série</summary>
+<form id="add"><input id="a-n" required maxlength="80" placeholder="Nome" aria-label="Nome">
+<select id="a-t" aria-label="Tipo"><option value="f">Filme</option><option value="s">Série</option></select>
+<select id="a-p" aria-label="Plataforma"></select><button class="primary">Adicionar</button></form></details>
+<p class="mut">Seleção inicial de produções próprias de cada serviço, não o catálogo completo. A disponibilidade pode mudar.</p>
+</main>
+<script>
+const P={n:["Netflix","#8f0d14"],p:["Prime Video","#0a5c85"],h:["HBO Max","#4a2199"],m:["Paramount+","#0a46b8"],d:["Disney+","#0d3b4f"]};
+const RAW={
+n:"s:Stranger Things,Wandinha,Round 6,The Crown,Dark,La Casa de Papel,Bridgerton,The Witcher,Ozark,Black Mirror,Cidade Invisível,Sintonia|f:O Irlandês,Roma,Não Olhe para Cima,Alerta Vermelho,Glass Onion,Nada de Novo no Front,A Sociedade da Neve,O Poço",
+p:"s:The Boys,Fallout,Reacher,Invencível,O Senhor dos Anéis: Os Anéis de Poder,Fleabag,Maravilhosa Sra. Maisel,A Roda do Tempo,Jack Ryan,Gen V,Dom|f:O Som do Silêncio,Manchester à Beira-Mar,Saltburn,Air,Matador de Aluguel,A Guerra do Amanhã",
+h:"s:Game of Thrones,A Casa do Dragão,The Last of Us,Succession,Euphoria,The White Lotus,Chernobyl,Sopranos,The Wire,True Detective,Pinguim|f:Duna,Barbie,Batman,Coringa,Matrix,O Senhor dos Anéis: A Sociedade do Anel",
+m:"s:Yellowjackets,1883,1923,Tulsa King,Halo,Star Trek: Strange New Worlds,Mayor of Kingstown,Dexter: Pecado Original,Landman,iCarly|f:Top Gun: Maverick,Sonic: O Filme,Um Lugar Silencioso,Forrest Gump,O Poderoso Chefão,Gladiador II",
+d:"s:The Mandalorian,Andor,Loki,WandaVision,Ahsoka,O Urso,Percy Jackson e os Olimpianos,Shōgun,Demolidor: Renascido,Bluey|f:Toy Story,O Rei Leão,Frozen,Encanto,Viva: A Vida é uma Festa,Vingadores: Ultimato,Pantera Negra,Divertida Mente 2,Moana,Up: Altas Aventuras"};
+const BASE=[];
+for(const [p,v] of Object.entries(RAW))for(const g of v.split("|")){const [t,l]=[g[0],g.slice(2)];for(const n of l.split(",")){BASE.push({id:p+t+"-"+n.normalize("NFD").replace(/[^a-zA-Z0-9]+/g,"-").toLowerCase(),n,p,t})}}
+const $=s=>document.querySelector(s),el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+let data={},F={p:"",t:"",s:""},save=async()=>{};
+const all=()=>BASE.concat(Object.entries(data).filter(([,d])=>d.custom&&P[d.custom.p]).map(([id,d])=>({id,...d.custom,mine:true})));
+const get=id=>({seen:false,watching:false,season:1,ep:1,...data[id]});
+function update(id,patch){data[id]={...get(id),...patch};render();save(id,data[id])}
+function card(x){
+  const d=get(x.id),poster=el("div",{className:"poster"},el("small",{textContent:P[x.p][0]+" · "+(x.t==="s"?"Série":"Filme")}),el("strong",{textContent:x.n}));
+  poster.style.background=`linear-gradient(160deg,${P[x.p][1]},#10111c)`;
+  const body=el("div",{className:"body"});
+  const btn=(label,act,fn,props={})=>{const b=el("button",{type:"button",textContent:label,onclick:fn,...props});b.dataset.k=x.id+act;return b};
+  if(x.t==="s"){
+    for(const [key,label] of [["season","Temporada"],["ep","Episódio"]]){
+      const set=v=>update(x.id,{[key]:Math.max(1,Math.min(9999,Math.floor(v)||1)),watching:true,seen:false});
+      const inp=el("input",{type:"number",min:1,value:d[key],inputMode:"numeric",onchange:e=>set(+e.target.value)});
+      inp.setAttribute("aria-label",label+" de "+x.n);inp.dataset.k=x.id+key;
+      body.append(el("div",{className:"step"},el("span",{textContent:label}),el("div",{},
+        btn("−",key+"-",()=>set(d[key]-1),{ariaLabel:"Diminuir "+label}),inp,btn("+",key+"+",()=>set(d[key]+1),{ariaLabel:"Aumentar "+label}))));
+    }
+    if(!d.seen){const b=btn(d.watching?"Assistindo":"Comecei a ver","w",()=>update(x.id,{watching:!d.watching}));b.setAttribute("aria-pressed",d.watching);body.append(b)}
+  }
+  const s=btn(d.seen?"✓ Já assisti":(x.t==="s"?"Terminei a série":"Marcar como visto"),"v",()=>update(x.id,{seen:!d.seen,watching:false}));
+  s.setAttribute("aria-pressed",d.seen);body.append(s);
+  if(x.mine)body.append(btn("Remover","r",e=>{const b=e.currentTarget;if(b.textContent==="Remover"){b.textContent="Confirmar remoção";return}delete data[x.id];render();save(x.id,null)}));
+  return el("article",{className:"card"},poster,body);
+}
+function render(){
+  const k=document.activeElement?.dataset?.k,where=document.activeElement?.closest(".grid")?.id;
+  const q=$("#q").value.trim().toLowerCase(),items=all();
+  const list=items.filter(x=>{const d=get(x.id);return(!F.p||x.p===F.p)&&(!F.t||x.t===F.t)&&x.n.toLowerCase().includes(q)&&(!F.s||(F.s==="v"?d.seen:F.s==="a"?d.watching:!d.seen&&!d.watching))});
+  $("#g").replaceChildren(...list.map(card));
+  const cont=items.filter(x=>x.t==="s"&&get(x.id).watching);
+  $("#cont").hidden=!cont.length;$("#g-cont").replaceChildren(...cont.map(card));
+  $("#vazio").hidden=!!list.length;$("#tit").textContent="Catálogo ("+list.length+")";
+  $("#resumo").textContent=`${items.filter(x=>get(x.id).seen).length} vistos · ${cont.length} séries em andamento`;
+  if(k&&where)[...document.querySelectorAll("#"+where+" [data-k]")].find(e=>e.dataset.k===k)?.focus({preventScroll:true});
+}
+function chips(box,key,opts){for(const [v,l] of opts){const b=el("button",{type:"button",textContent:l,onclick(){F[key]=v;[...$(box).children].forEach(c=>c.setAttribute("aria-pressed",c===b));render()}});b.setAttribute("aria-pressed",!v);$(box).append(b)}}
+chips("#f-p","p",[["","Todas"],...Object.entries(P).map(([k,v])=>[k,v[0]])]);
+chips("#f-t","t",[["","Filmes e séries"],["f","Filmes"],["s","Séries"]]);
+chips("#f-s","s",[["","Qualquer status"],["a","Assistindo"],["v","Já vi"],["n","Não vi"]]);
+for(const [k,v] of Object.entries(P))$("#a-p").append(new Option(v[0],k));
+$("#q").oninput=render;
+$("#add").onsubmit=e=>{e.preventDefault();const n=$("#a-n").value.trim();if(!n)return;update("x-"+Date.now(),{custom:{n,t:$("#a-t").value,p:$("#a-p").value}});e.target.reset()};
+const status=t=>$("#salvo").textContent=t;
+const OK="Progresso salvo automaticamente.",ERR="Não foi possível salvar a última mudança. Tente de novo.";
+function local(){
+  try{data=JSON.parse(localStorage.getItem("sessao"))||{}}catch{}
+  save=async()=>{try{localStorage.setItem("sessao",JSON.stringify(data));status("Salvo só neste navegador.")}catch{status(ERR)}};
+  status("Salvo só neste navegador.");render();
+}
+async function start(){
+  render();
+  if(window.claude?.use){
+    const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+    const uid=db&&user?await user.id():null;
+    if(!uid)return local();
+    const col=db.collection("data/users/"+uid),queue={},early={...data};
+    save=(id,v)=>{queue[id]=(queue[id]||Promise.resolve()).then(()=>v?col.doc(id).set(v):col.doc(id).delete()).then(()=>status(OK),()=>status(ERR))};
+    col.onSnapshot(snap=>{data=Object.fromEntries(snap.docs.map(d=>[d.id,{...d.data()}]));status(OK);render()},()=>status("Não foi possível carregar o progresso. Recarregue a página."));
+    for(const [id,v] of Object.entries(early))save(id,v);
+    return;
+  }
+  try{
+    const r=await fetch("api/progresso");if(!r.ok)throw 0;data=await r.json();
+    let q=Promise.resolve();
+    save=(id,v)=>{q=q.then(()=>fetch("api/progresso/"+encodeURIComponent(id),v?{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(v)}:{method:"DELETE"})).then(r=>status(r.ok?OK:ERR),()=>status(ERR))};
+    status(OK);render();
+  }catch{local()}
+}
+start();
+</script>
+
+</body></html>
